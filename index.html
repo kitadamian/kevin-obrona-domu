@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kevin: Obrona Domu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            festive: {
+              red: '#c92a2a',
+              darkred: '#8c1d1d',
+              green: '#1e6b45',
+              darkgreen: '#12422b',
+              gold: '#f5b041',
+              cream: '#fdf6e3',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+      font-family: 'Inter', sans-serif;
+    }
+    #gameCanvas {
+      touch-action: none;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    .touch-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .touch-btn.pressed {
+      transform: scale(0.92);
+      filter: brightness(0.9);
+    }
+    .trap-slot.active {
+      transform: translateY(-3px);
+      box-shadow: 0 0 0 3px #f5b041, 0 8px 18px rgba(0,0,0,0.28);
+    }
+    .snow-bg {
+      background-image: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.12) 0%, transparent 45%),
+                        radial-gradient(circle at 80% 0%, rgba(245,176,65,0.12) 0%, transparent 40%);
+    }
+  </style>
+</head>
+<body class="bg-amber-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col snow-bg">
+
+  <!-- Górny pasek HUD -->
+  <header class="sticky top-0 z-30 w-full backdrop-blur-md bg-white/85 dark:bg-slate-900/85 border-b border-amber-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-6xl mx-auto px-2 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- Lewa strona: Logo i statystyki -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div class="flex items-center gap-1.5 pr-1 sm:pr-2 border-r border-amber-200 dark:border-slate-700">
+          <span class="text-xl sm:text-2xl" aria-hidden="true">🎄</span>
+          <span class="font-display font-bold text-sm sm:text-base text-festive-red dark:text-amber-400 tracking-wide">KEVIN</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold">
+          <div class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-slate-800 flex items-center gap-1" title="Wynik">
+            <span>🏆</span>
+            <span id="hudScore">0</span>
+          </div>
+          <div class="hidden sm:flex px-2 py-1 rounded-lg bg-amber-100/70 dark:bg-slate-800/80 items-center gap-1 text-slate-600 dark:text-slate-300" title="Najlepszy wynik">
+            <span>👑</span>
+            <span id="hudBest">0</span>
+          </div>
+          <div class="px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 flex items-center gap-1" title="Fala">
+            <span>🌊</span>
+            <span>Fala <span id="hudWave">1</span></span>
+          </div>
+          <div class="px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 flex items-center gap-1" title="Życie domu">
+            <span>🎁</span>
+            <span id="hudLives">5</span>
+          </div>
+          <div class="px-2 py-1 rounded-lg bg-yellow-100 dark:bg-yellow-950/70 text-yellow-900 dark:text-yellow-300 flex items-center gap-1" title="Gwiazdki (zasoby)">
+            <span>⭐</span>
+            <span id="hudStars">120</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prawa strona: Sterowanie audio, motyw, pauza, autor -->
+      <div class="flex items-center gap-1.5">
+        <button id="btnMusic" class="btn-3d p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm sm:text-base flex items-center gap-1" title="Włącz/Wyłącz muzykę w tle" aria-label="Muzyka">
+          <span id="iconMusic">🎵</span>
+        </button>
+        <button id="btnSfx" class="btn-3d p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm sm:text-base flex items-center gap-1" title="Włącz/Wyłącz efekty dźwiękowe" aria-label="Efekty dźwiękowe">
+          <span id="iconSfx">🔊</span>
+        </button>
+        <button id="btnTheme" class="btn-3d p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm sm:text-base" title="Przełącz tryb ciemny / jasny" aria-label="Tryb ciemny">
+          <span id="iconTheme">🌙</span>
+        </button>
+        <button id="btnPause" class="btn-3d p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm sm:text-base" title="Pauza (P)" aria-label="Pauza">
+          <span id="iconPause">⏸️</span>
+        </button>
+        <button id="btnAbout" class="btn-3d px-2.5 py-2 rounded-xl bg-festive-green hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold" title="O grze i autorze">
+          ℹ️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Główny kontener gry -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-4 py-2 sm:py-3 flex flex-col items-center justify-center gap-2 sm:gap-3">
+
+    <!-- Płótno gry z nakładkami -->
+    <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[68vh] rounded-2xl overflow-hidden shadow-2xl border-4 border-festive-darkred dark:border-slate-700 bg-slate-900">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Pasek informacji o fali / podpowiedź (floating) -->
+      <div id="waveBanner" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-festive-red/95 text-white font-display font-bold text-sm sm:text-lg shadow-lg border-2 border-amber-300 opacity-0 transition-opacity duration-300 whitespace-nowrap">
+        Fala 1 nadchodzi!
+      </div>
+
+      <!-- Ekran startowy (Menu Główne) -->
+      <div id="overlayStart" class="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3">
+        <div class="w-full max-w-lg rounded-3xl bg-amber-50 dark:bg-slate-900 border-4 border-festive-gold shadow-2xl p-5 sm:p-7 text-center max-h-full overflow-y-auto">
+          <div class="text-4xl sm:text-5xl mb-1">🏠🎄</div>
+          <h1 class="font-display font-bold text-2xl sm:text-4xl text-festive-red dark:text-amber-400 leading-tight">
+            Kevin: Obrona Domu
+          </h1>
+          <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            Złodzieje <b>Harry</b> i <b>Marv</b> nadchodzą! Rozstawiaj pułapki w całym domu i chroń świąteczne prezenty na strychu!
+          </p>
+
+          <!-- Wybór poziomu trudności -->
+          <div class="mt-4">
+            <div class="text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 mb-2">Poziom trudności</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-diff="easy" class="diff-btn btn-3d py-2 px-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-bold">
+                🟢 Łatwy
+              </button>
+              <button data-diff="normal" class="diff-btn btn-3d py-2 px-2 rounded-xl border-2 border-festive-gold bg-amber-100 dark:bg-amber-900/40 text-xs sm:text-sm font-bold">
+                🟡 Normalny
+              </button>
+              <button data-diff="hard" class="diff-btn btn-3d py-2 px-2 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-bold">
+                🔴 Trudny
+              </button>
+            </div>
+          </div>
+
+          <!-- Instrukcja -->
+          <div class="mt-4 p-3 rounded-2xl bg-amber-100/80 dark:bg-slate-800/80 text-left text-[11px] sm:text-xs text-slate-700 dark:text-slate-200 space-y-1">
+            <div>⌨️ <b>Komputer:</b> WASD / Strzałki — ruch, <b>Spacja/E</b> — pułapka, <b>1–4</b> — wybór pułapki lub kliknij miejsce w domu.</div>
+            <div>📱 <b>Telefon/Tablet:</b> użyj przycisków dotykowych pod grą lub dotknij bezpośrednio podłogi w domu.</div>
+          </div>
+
+          <!-- Przycisk start -->
+          <button id="btnStartGame" class="btn-3d mt-5 w-full py-3 sm:py-3.5 rounded-2xl bg-gradient-to-b from-red-500 to-festive-red hover:from-red-400 hover:to-red-600 text-white font-display font-bold text-lg sm:text-xl shadow-lg border-b-4 border-festive-darkred">
+            🚀 ZAGRAJ
+          </button>
+
+          <!-- Informacja o autorze -->
+          <div class="mt-4 pt-3 border-t border-amber-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+            Autor: <strong class="text-slate-800 dark:text-slate-200">Damian Kita</strong> •
+            <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="text-festive-red dark:text-amber-400 font-semibold underline hover:opacity-80">
+              linktr.ee/kitadamian
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ekran Pauzy -->
+      <div id="overlayPause" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-amber-50 dark:bg-slate-900 border-4 border-festive-gold shadow-2xl p-6 text-center">
+          <div class="text-4xl mb-2">⏸️</div>
+          <h2 class="font-display font-bold text-2xl text-festive-red dark:text-amber-400">Pauza</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Chwila przerwy na gorącą czekoladę!</p>
+          <div class="mt-5 flex flex-col gap-2.5">
+            <button id="btnResume" class="btn-3d py-2.5 rounded-2xl bg-festive-green hover:bg-emerald-700 text-white font-display font-bold text-lg border-b-4 border-festive-darkgreen">
+              ▶️ Wznów grę
+            </button>
+            <button id="btnRestartFromPause" class="btn-3d py-2.5 rounded-2xl bg-amber-200 hover:bg-amber-300 dark:bg-slate-800 dark:hover:bg-slate-700 font-bold text-sm">
+              🔄 Zacznij od nowa
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ekran między falami (Wygrana fali) -->
+      <div id="overlayWaveClear" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-amber-50 dark:bg-slate-900 border-4 border-emerald-500 shadow-2xl p-6 text-center">
+          <div class="text-4xl mb-1">🎉</div>
+          <h2 class="font-display font-bold text-2xl text-emerald-700 dark:text-emerald-400">
+            Fala <span id="clearWaveNum">1</span> obroniona!
+          </h2>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            Bonus za obronę domu: <b class="text-amber-600 dark:text-amber-400">+<span id="clearBonus">50</span> ⭐</b>
+          </p>
+          <button id="btnNextWave" class="btn-3d mt-5 w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-500 to-festive-green text-white font-display font-bold text-lg shadow-lg border-b-4 border-festive-darkgreen">
+            ➡️ Następna fala
+          </button>
+        </div>
+      </div>
+
+      <!-- Ekran Game Over -->
+      <div id="overlayGameOver" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-amber-50 dark:bg-slate-900 border-4 border-festive-red shadow-2xl p-6 text-center">
+          <div class="text-5xl mb-1">😱</div>
+          <h2 class="font-display font-bold text-3xl text-festive-red dark:text-red-400">Koniec gry!</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Harry i Marv dobrali się do prezentów!</p>
+
+          <div class="mt-4 grid grid-cols-3 gap-2 text-xs sm:text-sm">
+            <div class="p-2 rounded-xl bg-amber-100 dark:bg-slate-800">
+              <div class="text-slate-500 dark:text-slate-400">Wynik</div>
+              <div id="goScore" class="font-bold text-lg">0</div>
+            </div>
+            <div class="p-2 rounded-xl bg-amber-100 dark:bg-slate-800">
+              <div class="text-slate-500 dark:text-slate-400">Rekord</div>
+              <div id="goBest" class="font-bold text-lg text-amber-600 dark:text-amber-400">0</div>
+            </div>
+            <div class="p-2 rounded-xl bg-amber-100 dark:bg-slate-800">
+              <div class="text-slate-500 dark:text-slate-400">Fala</div>
+              <div id="goWave" class="font-bold text-lg">1</div>
+            </div>
+          </div>
+
+          <button id="btnPlayAgain" class="btn-3d mt-5 w-full py-3 rounded-2xl bg-gradient-to-b from-red-500 to-festive-red text-white font-display font-bold text-lg shadow-lg border-b-4 border-festive-darkred">
+            🔄 Zagraj ponownie
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal O grze / Autor -->
+      <div id="overlayAbout" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-amber-50 dark:bg-slate-900 border-4 border-festive-gold shadow-2xl p-6 text-center">
+          <div class="text-4xl mb-2">👨‍💻🎄</div>
+          <h2 class="font-display font-bold text-2xl text-festive-red dark:text-amber-400">O grze</h2>
+          <p class="mt-2 text-sm text-slate-700 dark:text-slate-300">
+            <b>Kevin: Obrona Domu</b> to świąteczna gra zręcznościowo-strategiczna inspirowana kultowym filmem. Została stworzona w czystym HTML5 Canvas i Web Audio API.
+          </p>
+          <div class="mt-4 p-3 rounded-2xl bg-amber-100 dark:bg-slate-800">
+            <div class="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">Autor projektu</div>
+            <div class="font-display font-bold text-lg mt-0.5">Damian Kita</div>
+            <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 px-4 py-1.5 rounded-xl bg-festive-green text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 transition">
+              🔗 https://linktr.ee/kitadamian
+            </a>
+          </div>
+          <button id="btnCloseAbout" class="btn-3d mt-5 w-full py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 font-bold text-sm">
+            Zamknij
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dolny pasek wyboru pułapek -->
+    <div class="w-full max-w-4xl grid grid-cols-4 gap-2 sm:gap-3" id="trapBar">
+      <button data-trap="marbles" class="trap-slot active relative overflow-hidden rounded-2xl p-2 sm:p-3 bg-white dark:bg-slate-800 border-2 border-amber-300 dark:border-slate-600 shadow-md flex flex-col items-center text-center transition">
+        <div class="cooldown-overlay pointer-events-none absolute inset-x-0 bottom-0 bg-slate-900/50 transition-none" style="height:0%"></div>
+        <span class="absolute top-1 left-1.5 text-[10px] font-bold text-slate-400 hidden sm:inline">1</span>
+        <span class="text-xl sm:text-2xl relative z-10">🔮</span>
+        <span class="text-[10px] sm:text-xs font-bold leading-tight mt-0.5 relative z-10">Kulki</span>
+        <span class="text-[10px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400 relative z-10">⭐ 25</span>
+      </button>
+
+      <button data-trap="paint" class="trap-slot relative overflow-hidden rounded-2xl p-2 sm:p-3 bg-white dark:bg-slate-800 border-2 border-amber-200 dark:border-slate-700 shadow-md flex flex-col items-center text-center transition">
+        <div class="cooldown-overlay pointer-events-none absolute inset-x-0 bottom-0 bg-slate-900/50 transition-none" style="height:0%"></div>
+        <span class="absolute top-1 left-1.5 text-[10px] font-bold text-slate-400 hidden sm:inline">2</span>
+        <span class="text-xl sm:text-2xl relative z-10">🪣</span>
+        <span class="text-[10px] sm:text-xs font-bold leading-tight mt-0.5 relative z-10">Farba</span>
+        <span class="text-[10px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400 relative z-10">⭐ 45</span>
+      </button>
+
+      <button data-trap="heat" class="trap-slot relative overflow-hidden rounded-2xl p-2 sm:p-3 bg-white dark:bg-slate-800 border-2 border-amber-200 dark:border-slate-700 shadow-md flex flex-col items-center text-center transition">
+        <div class="cooldown-overlay pointer-events-none absolute inset-x-0 bottom-0 bg-slate-900/50 transition-none" style="height:0%"></div>
+        <span class="absolute top-1 left-1.5 text-[10px] font-bold text-slate-400 hidden sm:inline">3</span>
+        <span class="text-xl sm:text-2xl relative z-10">🔥</span>
+        <span class="text-[10px] sm:text-xs font-bold leading-tight mt-0.5 relative z-10">Żelazko</span>
+        <span class="text-[10px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400 relative z-10">⭐ 55</span>
+      </button>
+
+      <button data-trap="ice" class="trap-slot relative overflow-hidden rounded-2xl p-2 sm:p-3 bg-white dark:bg-slate-800 border-2 border-amber-200 dark:border-slate-700 shadow-md flex flex-col items-center text-center transition">
+        <div class="cooldown-overlay pointer-events-none absolute inset-x-0 bottom-0 bg-slate-900/50 transition-none" style="height:0%"></div>
+        <span class="absolute top-1 left-1.5 text-[10px] font-bold text-slate-400 hidden sm:inline">4</span>
+        <span class="text-xl sm:text-2xl relative z-10">🧊</span>
+        <span class="text-[10px] sm:text-xs font-bold leading-tight mt-0.5 relative z-10">Lód</span>
+        <span class="text-[10px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400 relative z-10">⭐ 35</span>
+      </button>
+    </div>
+
+    <!-- Panel sterowania dotykowego (mobile / tablet) -->
+    <div id="mobileControls" class="w-full max-w-4xl flex md:hidden items-center justify-between gap-3 pt-1 pb-2 px-1">
+      <!-- D-pad -->
+      <div class="grid grid-cols-3 gap-1.5 w-40">
+        <div></div>
+        <button data-key="up" class="touch-btn h-12 rounded-xl bg-amber-200/90 dark:bg-slate-700 border-2 border-amber-400 dark:border-slate-500 text-xl font-bold shadow flex items-center justify-center" aria-label="Góra">⬆️</button>
+        <div></div>
+        <button data-key="left" class="touch-btn h-12 rounded-xl bg-amber-200/90 dark:bg-slate-700 border-2 border-amber-400 dark:border-slate-500 text-xl font-bold shadow flex items-center justify-center" aria-label="Lewo">⬅️</button>
+        <button data-key="down" class="touch-btn h-12 rounded-xl bg-amber-200/90 dark:bg-slate-700 border-2 border-amber-400 dark:border-slate-500 text-xl font-bold shadow flex items-center justify-center" aria-label="Dół">⬇️</button>
+        <button data-key="right" class="touch-btn h-12 rounded-xl bg-amber-200/90 dark:bg-slate-700 border-2 border-amber-400 dark:border-slate-500 text-xl font-bold shadow flex items-center justify-center" aria-label="Prawo">➡️</button>
+      </div>
+
+      <!-- Duży przycisk stawiania pułapki -->
+      <button id="btnMobilePlace" class="touch-btn h-24 w-28 rounded-3xl bg-gradient-to-b from-red-500 to-festive-red border-b-4 border-festive-darkred text-white font-display font-bold text-sm shadow-xl flex flex-col items-center justify-center gap-1" aria-label="Postaw pułapkę">
+        <span class="text-3xl">⚡</span>
+        <span>PUŁAPKA</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Stopka -->
+  <footer class="w-full py-2.5 text-center text-xs text-slate-600 dark:text-slate-400 border-t border-amber-200/70 dark:border-slate-800/80 bg-white/60 dark:bg-slate-950/60">
+    Kevin: Obrona Domu • Autor: <b>Damian Kita</b> •
+    <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="text-festive-red dark:text-amber-400 font-semibold underline hover:opacity-80">
+      https://linktr.ee/kitadamian
+    </a>
+  </footer>
+
+  <script>
+    (() => {
+      // ============================================================
+      // KONFIGURACJA I STAŁE ŚWIATA GRY (wirtualna rozdzielczość 1000x580)
+      // ============================================================
+      const WORLD_W = 1000;
+      const WORLD_H = 580;
+
+      // Poziomy podłóg (0 = parter, 1 = piętro, 2 = strych)
+      const FLOORS = [
+        { y: 515, left: 70, right: 930 }, // Parter
+        { y: 345, left: 70, right: 930 }, // 1. piętro
+        { y: 175, left: 110, right: 890 } // Strych
+      ];
+
+      // Schody łączące piętra
+      const STAIRS = [
+        { x: 260, fromFloor: 0, toFloor: 1 },
+        { x: 740, fromFloor: 0, toFloor: 1 },
+        { x: 500, fromFloor: 1, toFloor: 2 }
+      ];
+
+      // Pozycja choinki/prezentów do obrony (strych, środek)
+      const GOAL = { x: 500, y: FLOORS[2].y, radius: 52 };
+
+      // Definicja pułapek
+      const TRAPS_DEF = {
+        marbles: {
+          id: 'marbles',
+          name: 'Kulki',
+          icon: '🔮',
+          cost: 25,
+          cooldown: 1.4,
+          damage: 28,
+          uses: 3,
+          slowTime: 2.2,
+          knockback: 18,
+          color: '#3b82f6'
+        },
+        paint: {
+          id: 'paint',
+          name: 'Puszka z farbą',
+          icon: '🪣',
+          cost: 45,
+          cooldown: 3.0,
+          damage: 65,
+          uses: 1,
+          slowTime: 0.6,
+          knockback: 175,
+          color: '#ef4444'
+        },
+        heat: {
+          id: 'heat',
+          name: 'Rozgrzane żelazko',
+          icon: '🔥',
+          cost: 55,
+          cooldown: 3.4,
+          damage: 90,
+          uses: 2,
+          slowTime: 0.4,
+          knockback: 75,
+          color: '#f97316'
+        },
+        ice: {
+          id: 'ice',
+          name: 'Lodowy próg',
+          icon: '🧊',
+          cost: 35,
+          cooldown: 2.4,
+          damage: 18,
+          uses: 3,
+          slowTime: 3.8,
+          knockback: 35,
+          color: '#38bdf8'
+        }
+      };
+
+      const DIFFICULTY = {
+        easy:   { hpMult: 0.8, speedMult: 0.85, spawnMult: 1.2, startStars: 160, startLives: 6 },
+        normal: { hpMult: 1.0, speedMult: 1.0,  spawnMult: 1.0, startStars: 120, startLives: 5 },
+        hard:   { hpMult: 1.35, speedMult: 1.18, spawnMult: 0.8, startStars: 95,  startLives: 4 }
+      };
+
+      // ============================================================
+      // AUDIO ENGINE (Web Audio API — muzyka świąteczna + SFX)
+      // ============================================================
+      const AudioSys = {
+        ctx: null,
+        musicOn: true,
+        sfxOn: true,
+        musicTimer: null,
+        noteIdx: 0,
+        // Melodia "Jingle Bells" (częstotliwość w Hz, czas trwania w beatach)
+        melody: [
+          [659, 0.5], [659, 0.5], [659, 1.0],
+          [659, 0.5], [659, 0.5], [659, 1.0],
+          [659, 0.5], [784, 0.5], [523, 0.75], [587, 0.25], [659, 2.0],
+          [698, 0.5], [698, 0.5], [698, 0.75], [698, 0.25],
+          [698, 0.5], [659, 0.5], [659, 0.5], [659, 0.25], [659, 0.25],
+          [659, 0.5], [587, 0.5], [587, 0.5], [659, 0.5], [587, 1.0], [784, 1.0],
+          [659, 0.5], [659, 0.5], [659, 1.0],
+          [659, 0.5], [659, 0.5], [659, 1.0],
+          [659, 0.5], [784, 0.5], [523, 0.75], [587, 0.25], [659, 2.0],
+          [698, 0.5], [698, 0.5], [698, 0.75], [698, 0.25],
+          [698, 0.5], [659, 0.5], [659, 0.5], [659, 0.25], [659, 0.25],
+          [784, 0.5], [784, 0.5], [698, 0.5], [587, 0.5], [523, 2.0]
+        ],
+        bass: [131, 131, 131, 131, 175, 131, 196, 131],
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+
+        toggleMusic() {
+          this.init();
+          this.musicOn = !this.musicOn;
+          if (this.musicOn) this.startMusic();
+          else this.stopMusic();
+          return this.musicOn;
+        },
+
+        toggleSfx() {
+          this.init();
+          this.sfxOn = !this.sfxOn;
+          if (this.sfxOn) this.playClick();
+          return this.sfxOn;
+        },
+
+        startMusic() {
+          if (!this.musicOn || !this.ctx || this.musicTimer) return;
+          this.playNextNote();
+        },
+
+        stopMusic() {
+          if (this.musicTimer) {
+            clearTimeout(this.musicTimer);
+            this.musicTimer = null;
+          }
+        },
+
+        playNextNote() {
+          if (!this.musicOn || !this.ctx) {
+            this.musicTimer = null;
+            return;
+          }
+          const [freq, beats] = this.melody[this.noteIdx];
+          const tempoMs = 340;
+          const dur = (beats * tempoMs) / 1000;
+          const now = this.ctx.currentTime;
+
+          // Dzwoneczek / Czelesta
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.045, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + dur * 0.95);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+
+          // Delikatny bas co 4 nuty
+          if (this.noteIdx % 4 === 0) {
+            const bassOsc = this.ctx.createOscillator();
+            const bassGain = this.ctx.createGain();
+            const bFreq = this.bass[Math.floor(this.noteIdx / 4) % this.bass.length];
+            bassOsc.type = 'sine';
+            bassOsc.frequency.setValueAtTime(bFreq, now);
+            bassGain.gain.setValueAtTime(0.03, now);
+            bassGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+            bassOsc.connect(bassGain);
+            bassGain.connect(this.ctx.destination);
+            bassOsc.start(now);
+            bassOsc.stop(now + 0.56);
+          }
+
+          this.noteIdx = (this.noteIdx + 1) % this.melody.length;
+          this.musicTimer = setTimeout(() => this.playNextNote(), beats * tempoMs);
+        },
+
+        playTone(freq, type, duration, vol = 0.08, slideTo = null) {
+          if (!this.sfxOn || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        },
+
+        playClick() { this.playTone(620, 'sine', 0.06, 0.05, 820); },
+        playPlace() { this.playTone(320, 'triangle', 0.12, 0.08, 520); },
+        playMarbles() { this.playTone(900, 'sine', 0.14, 0.06, 300); },
+        playPaint() {
+          this.playTone(150, 'sawtooth', 0.22, 0.12, 55);
+          setTimeout(() => this.playTone(280, 'square', 0.1, 0.06, 120), 60);
+        },
+        playHeat() { this.playTone(420, 'sawtooth', 0.28, 0.09, 140); },
+        playIce() { this.playTone(1200, 'sine', 0.25, 0.06, 1800); },
+        playHurt() { this.playTone(190, 'sawtooth', 0.25, 0.11, 70); },
+        playCoin() {
+          this.playTone(880, 'sine', 0.08, 0.06);
+          setTimeout(() => this.playTone(1174, 'sine', 0.14, 0.06), 60);
+        },
+        playWaveClear() {
+          [523, 659, 784, 1046].forEach((f, i) =>
+            setTimeout(() => this.playTone(f, 'triangle', 0.18, 0.08), i * 95)
+          );
+        },
+        playGameOver() {
+          [392, 349, 311, 261].forEach((f, i) =>
+            setTimeout(() => this.playTone(f, 'sawtooth', 0.22, 0.08), i * 140)
+          );
+        }
+      };
+
+      // ============================================================
+      // REFERENCJE DOM I STAN GRY
+      // ============================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const ui = {
+        score: document.getElementById('hudScore'),
+        best: document.getElementById('hudBest'),
+        wave: document.getElementById('hudWave'),
+        lives: document.getElementById('hudLives'),
+        stars: document.getElementById('hudStars'),
+        waveBanner: document.getElementById('waveBanner'),
+        overlayStart: document.getElementById('overlayStart'),
+        overlayPause: document.getElementById('overlayPause'),
+        overlayWaveClear: document.getElementById('overlayWaveClear'),
+        overlayGameOver: document.getElementById('overlayGameOver'),
+        overlayAbout: document.getElementById('overlayAbout'),
+        clearWaveNum: document.getElementById('clearWaveNum'),
+        clearBonus: document.getElementById('clearBonus'),
+        goScore: document.getElementById('goScore'),
+        goBest: document.getElementById('goBest'),
+        goWave: document.getElementById('goWave'),
+        iconMusic: document.getElementById('iconMusic'),
+        iconSfx: document.getElementById('iconSfx'),
+        iconTheme: document.getElementById('iconTheme'),
+        iconPause: document.getElementById('iconPause')
+      };
+
+      let bestScore = parseInt(localStorage.getItem('kevin_best_score') || '0', 10);
+      ui.best.textContent = bestScore;
+
+      let state = 'menu'; // 'menu' | 'playing' | 'paused' | 'waveclear' | 'gameover'
+      let difficulty = 'normal';
+      let selectedTrap = 'marbles';
+      let score = 0;
+      let wave = 1;
+      let lives = 5;
+      let stars = 120;
+      let enemiesToSpawn = 0;
+      let spawnTimer = 0;
+      let passiveStarTimer = 0;
+      let shakeTime = 0;
+      let timeElapsed = 0;
+
+      const cooldowns = { marbles: 0, paint: 0, heat: 0, ice: 0 };
+
+      // Gracz: Kevin
+      const kevin = {
+        x: 500,
+        y: FLOORS[1].y,
+        floor: 1,
+        speed: 280,
+        climbSpeed: 195,
+        facing: 1,
+        climbing: false,
+        walkAnim: 0
+      };
+
+      let traps = [];
+      let enemies = [];
+      let particles = [];
+      let floatingTexts = [];
+      let snowflakes = [];
+
+      // Inicjalizacja śniegu za oknami
+      for (let i = 0; i < 65; i++) {
+        snowflakes.push({
+          x: Math.random() * WORLD_W,
+          y: Math.random() * WORLD_H,
+          r: 1.5 + Math.random() * 2.5,
+          speed: 22 + Math.random() * 35,
+          drift: Math.random() * 18 - 9
+        });
+      }
+
+      // Klawisze / sterowanie
+      const keys = { left: false, right: false, up: false, down: false };
+
+      // ============================================================
+      // TRYB CIEMNY (zapisywany w localStorage)
+      // ============================================================
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        ui.iconTheme.textContent = isDark ? '☀️' : '🌙';
+        localStorage.setItem('kevin_theme', isDark ? 'dark' : 'light');
+      }
+
+      const savedTheme = localStorage.getItem('kevin_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(savedTheme ? savedTheme === 'dark' : prefersDark);
+
+      function isDarkMode() {
+        return document.documentElement.classList.contains('dark');
+      }
+
+      // ============================================================
+      // DOPASOWANIE ROZMIARU CANVAS
+      // ============================================================
+      let renderScale = 1;
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        renderScale = dpr;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // ============================================================
+      // POMOCNICZE FUNKCJE EFEKTÓW
+      // ============================================================
+      function addText(x, y, text, color = '#fbbf24', size = 20) {
+        floatingTexts.push({ x, y, text, color, size, life: 1.0, vy: -48 });
+      }
+
+      function addBurst(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * 140;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 35,
+            r: 2.5 + Math.random() * 3.5,
+            color,
+            life: 0.55 + Math.random() * 0.35
+          });
+        }
+      }
+
+      function showBanner(msg) {
+        ui.waveBanner.textContent = msg;
+        ui.waveBanner.style.opacity = '1';
+        setTimeout(() => { ui.waveBanner.style.opacity = '0'; }, 2200);
+      }
+
+      function updateHUD() {
+        ui.score.textContent = score;
+        ui.best.textContent = bestScore;
+        ui.wave.textContent = wave;
+        ui.lives.textContent = lives;
+        ui.stars.textContent = stars;
+
+        document.querySelectorAll('.trap-slot').forEach(btn => {
+          const id = btn.dataset.trap;
+          const def = TRAPS_DEF[id];
+          const cdPct = Math.max(0, Math.min(100, (cooldowns[id] / def.cooldown) * 100));
+          btn.querySelector('.cooldown-overlay').style.height = cdPct + '%';
+          btn.classList.toggle('active', id === selectedTrap);
+          btn.classList.toggle('opacity-55', stars < def.cost);
+        });
+      }
+
+      function saveBest() {
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem('kevin_best_score', String(bestScore));
+        }
+      }
+
+      // ============================================================
+      // LOGIKA GRY: START, FALE, PUŁAPKI, ZŁODZIEJE
+      // ============================================================
+      function startGame() {
+        AudioSys.init();
+        AudioSys.playClick();
+        if (AudioSys.musicOn) AudioSys.startMusic();
+
+        const diff = DIFFICULTY[difficulty];
+        score = 0;
+        wave = 1;
+        lives = diff.startLives;
+        stars = diff.startStars;
+        traps = [];
+        enemies = [];
+        particles = [];
+        floatingTexts = [];
+        Object.keys(cooldowns).forEach(k => cooldowns[k] = 0);
+
+        kevin.x = 500;
+        kevin.floor = 1;
+        kevin.y = FLOORS[1].y;
+        kevin.climbing = false;
+
+        ui.overlayStart.classList.add('hidden');
+        ui.overlayGameOver.classList.add('hidden');
+        ui.overlayPause.classList.add('hidden');
+        ui.overlayWaveClear.classList.add('hidden');
+
+        beginWave(1);
+        updateHUD();
+      }
+
+      function beginWave(waveNum) {
+        wave = waveNum;
+        state = 'playing';
+        enemiesToSpawn = 3 + wave * 2;
+        spawnTimer = 0.8;
+        showBanner(`🎄 Fala ${wave} nadchodzi!`);
+      }
+
+      function spawnEnemy() {
+        const diff = DIFFICULTY[difficulty];
+        const fromLeft = Math.random() < 0.5;
+        const isHarry = Math.random() < 0.5;
+        const floor = 0;
+        const baseHp = (isHarry ? 85 : 115) + wave * 22;
+
+        enemies.push({
+          name: isHarry ? 'Harry' : 'Marv',
+          x: fromLeft ? 78 : 922,
+          y: FLOORS[floor].y,
+          floor,
+          dir: fromLeft ? 1 : -1,
+          hp: Math.round(baseHp * diff.hpMult),
+          maxHp: Math.round(baseHp * diff.hpMult),
+          speed: (isHarry ? 68 : 56) * diff.speedMult + wave * 3.5,
+          targetStair: null,
+          climbing: false,
+          slowTimer: 0,
+          hitFlash: 0,
+          walkAnim: Math.random() * 10
+        });
+      }
+
+      function placeTrapAt(x, floorIndex) {
+        if (state !== 'playing') return;
+        const def = TRAPS_DEF[selectedTrap];
+        if (!def) return;
+        if (cooldowns[selectedTrap] > 0) {
+          addText(x, FLOORS[floorIndex].y - 50, 'Ładuje się!', '#f87171', 15);
+          return;
+        }
+        if (stars < def.cost) {
+          addText(x, FLOORS[floorIndex].y - 50, 'Za mało ⭐!', '#fbbf24', 16);
+          return;
+        }
+
+        const fl = FLOORS[floorIndex];
+        const tx = Math.max(fl.left + 32, Math.min(fl.right - 32, x));
+
+        // Nie stawiaj dwóch pułapek dokładnie na sobie
+        if (traps.some(t => t.floor === floorIndex && Math.abs(t.x - tx) < 34)) {
+          addText(tx, fl.y - 50, 'Zajęte!', '#cbd5e1', 15);
+          return;
+        }
+
+        stars -= def.cost;
+        cooldowns[selectedTrap] = def.cooldown;
+        traps.push({
+          type: selectedTrap,
+          x: tx,
+          y: fl.y,
+          floor: floorIndex,
+          uses: def.uses,
+          maxUses: def.uses,
+          swing: 0
+        });
+
+        AudioSys.playPlace();
+        addBurst(tx, fl.y - 12, def.color, 8);
+        updateHUD();
+      }
+
+      function togglePause() {
+        if (state === 'playing') {
+          state = 'paused';
+          ui.overlayPause.classList.remove('hidden');
+          ui.iconPause.textContent = '▶️';
+        } else if (state === 'paused') {
+          state = 'playing';
+          ui.overlayPause.classList.add('hidden');
+          ui.iconPause.textContent = '⏸️';
+        }
+      }
+
+      // ============================================================
+      // AKTUALIZACJA FIZYKI I AI
+      // ============================================================
+      function update(dt) {
+        timeElapsed += dt;
+
+        // Zawsze animuj śnieg w tle
+        for (const s of snowflakes) {
+          s.y += s.speed * dt;
+          s.x += s.drift * dt;
+          if (s.y > WORLD_H) { s.y = -6; s.x = Math.random() * WORLD_W; }
+          if (s.x < 0) s.x = WORLD_W;
+          if (s.x > WORLD_W) s.x = 0;
+        }
+
+        if (state !== 'playing') return;
+
+        // Cooldowny pułapek
+        for (const k of Object.keys(cooldowns)) {
+          if (cooldowns[k] > 0) cooldowns[k] = Math.max(0, cooldowns[k] - dt);
+        }
+
+        // Pasywny przyrost gwiazdek
+        passiveStarTimer += dt;
+        if (passiveStarTimer >= 2.2) {
+          passiveStarTimer = 0;
+          stars += 5;
+        }
+
+        // Ruch Kevina
+        let moved = false;
+        const nearestStair = STAIRS.find(s =>
+          Math.abs(s.x - kevin.x) < 36 &&
+          (s.fromFloor === kevin.floor || s.toFloor === kevin.floor)
+        );
+
+        if ((keys.up || keys.down) && nearestStair) {
+          if (keys.up && kevin.floor < 2 && nearestStair.fromFloor === kevin.floor) {
+            kevin.climbing = true;
+            kevin.x += (nearestStair.x - kevin.x) * Math.min(1, dt * 10);
+            kevin.y -= kevin.climbSpeed * dt;
+            if (kevin.y <= FLOORS[kevin.floor + 1].y) {
+              kevin.floor++;
+              kevin.y = FLOORS[kevin.floor].y;
+              kevin.climbing = false;
+            }
+          } else if (keys.down && kevin.floor > 0 && nearestStair.toFloor === kevin.floor) {
+            kevin.climbing = true;
+            kevin.x += (nearestStair.x - kevin.x) * Math.min(1, dt * 10);
+            kevin.y += kevin.climbSpeed * dt;
+            if (kevin.y >= FLOORS[kevin.floor - 1].y) {
+              kevin.floor--;
+              kevin.y = FLOORS[kevin.floor].y;
+              kevin.climbing = false;
+            }
+          }
+        } else {
+          // Jeśli Kevin jest w połowie schodów i puści klawisz, wróć na najbliższe piętro
+          if (kevin.climbing) {
+            const d0 = Math.abs(kevin.y - FLOORS[kevin.floor].y);
+            const targetFl = kevin.floor < 2 && Math.abs(kevin.y - FLOORS[kevin.floor + 1].y) < d0
+              ? kevin.floor + 1
+              : (kevin.floor > 0 && Math.abs(kevin.y - FLOORS[kevin.floor - 1].y) < d0 ? kevin.floor - 1 : kevin.floor);
+            kevin.floor = targetFl;
+            kevin.y = FLOORS[targetFl].y;
+            kevin.climbing = false;
+          }
+          const fl = FLOORS[kevin.floor];
+          if (keys.left) { kevin.x -= kevin.speed * dt; kevin.facing = -1; moved = true; }
+          if (keys.right) { kevin.x += kevin.speed * dt; kevin.facing = 1; moved = true; }
+          kevin.x = Math.max(fl.left + 26, Math.min(fl.right - 26, kevin.x));
+        }
+
+        if (moved) kevin.walkAnim += dt * 12;
+
+        // Spawn złodziei
+        if (enemiesToSpawn > 0) {
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnEnemy();
+            enemiesToSpawn--;
+            const diff = DIFFICULTY[difficulty];
+            spawnTimer = Math.max(1.25, (3.2 - wave * 0.18) * diff.spawnMult);
+          }
+        }
+
+        // Aktualizacja pułapek (animacja bujania puszki z farbą)
+        for (const t of traps) {
+          if (t.swing > 0) t.swing = Math.max(0, t.swing - dt * 2.5);
+        }
+
+        // Aktualizacja złodziei
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - dt);
+          if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+
+          const spdMult = e.slowTimer > 0 ? 0.35 : 1.0;
+          const curSpeed = e.speed * spdMult;
+          e.walkAnim += dt * (e.slowTimer > 0 ? 4 : 9);
+
+          if (e.floor < 2) {
+            // Wybierz najbliższe schody w górę
+            if (!e.targetStair) {
+              const candidates = STAIRS.filter(s => s.fromFloor === e.floor);
+              e.targetStair = candidates.reduce((a, b) =>
+                Math.abs(a.x - e.x) < Math.abs(b.x - e.x) ? a : b
+              );
+            }
+            const dx = e.targetStair.x - e.x;
+            if (Math.abs(dx) > 6 && !e.climbing) {
+              e.dir = Math.sign(dx);
+              e.x += e.dir * curSpeed * dt;
+            } else {
+              e.climbing = true;
+              e.x = e.targetStair.x;
+              e.y -= curSpeed * 0.85 * dt;
+              if (e.y <= FLOORS[e.floor + 1].y) {
+                e.floor++;
+                e.y = FLOORS[e.floor].y;
+                e.climbing = false;
+                e.targetStair = null;
+              }
+            }
+          } else {
+            // Na strychu idź do choinki/prezentów
+            const dx = GOAL.x - e.x;
+            e.dir = Math.sign(dx);
+            e.x += e.dir * curSpeed * dt;
+            if (Math.abs(dx) < 28) {
+              // Złodziej dotarł do prezentów!
+              enemies.splice(i, 1);
+              lives = Math.max(0, lives - 1);
+              shakeTime = 0.35;
+              AudioSys.playHurt();
+              addBurst(GOAL.x, GOAL.y - 30, '#ef4444', 18);
+              addText(GOAL.x, GOAL.y - 75, 'O NIE! -1 🎁', '#f87171', 22);
+              if (lives <= 0) {
+                state = 'gameover';
+                saveBest();
+                AudioSys.stopMusic();
+                AudioSys.playGameOver();
+                ui.goScore.textContent = score;
+                ui.goBest.textContent = bestScore;
+                ui.goWave.textContent = wave;
+                ui.overlayGameOver.classList.remove('hidden');
+              }
+              updateHUD();
+              continue;
+            }
+          }
+
+          // Kolizja z pułapkami
+          if (!e.climbing) {
+            for (let j = traps.length - 1; j >= 0; j--) {
+              const t = traps[j];
+              if (t.floor !== e.floor) continue;
+              if (Math.abs(t.x - e.x) < 28 && e.hitFlash <= 0) {
+                const def = TRAPS_DEF[t.type];
+                e.hp -= def.damage;
+                e.slowTimer = Math.max(e.slowTimer, def.slowTime);
+                e.hitFlash = 0.42;
+                e.x -= e.dir * def.knockback;
+                const fl = FLOORS[e.floor];
+                e.x = Math.max(fl.left + 20, Math.min(fl.right - 20, e.x));
+                t.uses--;
+                t.swing = 1.0;
+                shakeTime = Math.max(shakeTime, t.type === 'paint' ? 0.28 : 0.1);
+
+                // Dźwięk i tekst
+                if (t.type === 'marbles') { AudioSys.playMarbles(); addText(e.x, e.y - 58, 'AŁĆ!', '#60a5fa', 19); }
+                if (t.type === 'paint')   { AudioSys.playPaint();   addText(e.x, e.y - 64, 'TRACH!!', '#ef4444', 24); }
+                if (t.type === 'heat')    { AudioSys.playHeat();    addText(e.x, e.y - 62, 'PARZY!', '#fb923c', 22); }
+                if (t.type === 'ice')     { AudioSys.playIce();     addText(e.x, e.y - 58, 'ŚLIZG!', '#38bdf8', 20); }
+
+                addBurst(e.x, e.y - 25, def.color, 12);
+
+                if (t.uses <= 0) traps.splice(j, 1);
+
+                if (e.hp <= 0) {
+                  const rewardStars = 20 + wave * 3;
+                  const rewardScore = 100 + wave * 25;
+                  stars += rewardStars;
+                  score += rewardScore;
+                  saveBest();
+                  AudioSys.playCoin();
+                  addBurst(e.x, e.y - 30, '#fbbf24', 18);
+                  addText(e.x, e.y - 78, `+${rewardScore}`, '#fde047', 22);
+                  enemies.splice(i, 1);
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // Cząsteczki
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 260 * dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Wyskakujące napisy
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.life -= dt;
+          ft.y += ft.vy * dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        // Wstrząs kamery
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        // Czy fala została ukończona?
+        if (enemiesToSpawn === 0 && enemies.length === 0 && state === 'playing') {
+          const bonus = 40 + wave * 15;
+          stars += bonus;
+          score += bonus * 2;
+          saveBest();
+          state = 'waveclear';
+          AudioSys.playWaveClear();
+          ui.clearWaveNum.textContent = wave;
+          ui.clearBonus.textContent = bonus;
+          ui.overlayWaveClear.classList.remove('hidden');
+        }
+
+        updateHUD();
+      }
+
+      // ============================================================
+      // RYSOWANIE ŚWIATA (Canvas 2D)
+      // ============================================================
+      function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const dark = isDarkMode();
+
+        ctx.save();
+        ctx.scale(w / WORLD_W, h / WORLD_H);
+
+        if (shakeTime > 0) {
+          const mag = shakeTime * 16;
+          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        // 1. Niebo zimowe (tło)
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+        if (dark) {
+          skyGrad.addColorStop(0, '#0b1026');
+          skyGrad.addColorStop(1, '#1e293b');
+        } else {
+          skyGrad.addColorStop(0, '#4f86c6');
+          skyGrad.addColorStop(1, '#b8d8f8');
+        }
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+        // Księżyc / słońce
+        ctx.fillStyle = dark ? '#fef08a' : '#fff7cc';
+        ctx.beginPath();
+        ctx.arc(880, 68, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Padający śnieg w tle
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        for (const s of snowflakes) {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Śnieg na ziemi
+        ctx.fillStyle = dark ? '#cbd5e1' : '#f8fafc';
+        ctx.fillRect(0, 520, WORLD_W, 60);
+
+        // 2. Bryła domu (dach + ściany wewnętrzne)
+        ctx.fillStyle = dark ? '#3b1d1d' : '#7f1d1d';
+        ctx.beginPath();
+        ctx.moveTo(25, 195);
+        ctx.lineTo(500, 12);
+        ctx.lineTo(975, 195);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = dark ? '#e2e8f0' : '#ffffff';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        // Komin
+        ctx.fillStyle = dark ? '#475569' : '#9a3412';
+        ctx.fillRect(720, 42, 48, 70);
+
+        // Pokoje (przekrój)
+        const roomColors = dark
+          ? ['#23293a', '#1e2433', '#272335']
+          : ['#fef3c7', '#fde68a', '#fae8ff'];
+
+        // Strych
+        ctx.fillStyle = roomColors[2];
+        ctx.fillRect(110, 88, 780, FLOORS[2].y - 88);
+        // 1. piętro
+        ctx.fillStyle = roomColors[1];
+        ctx.fillRect(70, FLOORS[2].y, 860, FLOORS[1].y - FLOORS[2].y);
+        // Parter
+        ctx.fillStyle = roomColors[0];
+        ctx.fillRect(70, FLOORS[1].y, 860, FLOORS[0].y - FLOORS[1].y);
+
+        // Okna
+        const winPositions = [
+          { x: 145, y: 405 }, { x: 810, y: 405 },
+          { x: 145, y: 235 }, { x: 810, y: 235 },
+          { x: 240, y: 112 }, { x: 710, y: 112 }
+        ];
+        for (const wp of winPositions) {
+          ctx.fillStyle = dark ? '#0f172a' : '#93c5fd';
+          ctx.fillRect(wp.x, wp.y, 50, 52);
+          ctx.strokeStyle = dark ? '#94a3b8' : '#78350f';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(wp.x, wp.y, 50, 52);
+          ctx.beginPath();
+          ctx.moveTo(wp.x + 25, wp.y); ctx.lineTo(wp.x + 25, wp.y + 52);
+          ctx.moveTo(wp.x, wp.y + 26); ctx.lineTo(wp.x + 50, wp.y + 26);
+          ctx.stroke();
+        }
+
+        // Kominek na parterze
+        ctx.fillStyle = dark ? '#57534e' : '#7c2d12';
+        ctx.fillRect(465, 455, 70, 60);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(480, 475, 40, 40);
+        // Płomień
+        const flick = Math.sin(timeElapsed * 14) * 3;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(500, 504, 12 + flick * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(500, 507, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Drzwi wejściowe (lewa i prawa strona parteru)
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(70, 435, 22, 80);
+        ctx.fillRect(908, 435, 22, 80);
+
+        // Podłogi / stropy + girlandy
+        for (const fl of FLOORS) {
+          ctx.fillStyle = dark ? '#523a28' : '#92400e';
+          ctx.fillRect(fl.left, fl.y, fl.right - fl.left, 16);
+          // Światełka świąteczne
+          for (let lx = fl.left + 28; lx < fl.right - 20; lx += 38) {
+            const cIdx = Math.floor(lx / 38 + timeElapsed * 2) % 4;
+            const colors = ['#ef4444', '#22c55e', '#facc15', '#38bdf8'];
+            ctx.fillStyle = colors[cIdx];
+            ctx.beginPath();
+            ctx.arc(lx, fl.y + 18, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Obramowanie domu
+        ctx.strokeStyle = dark ? '#64748b' : '#451a03';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(70, FLOORS[2].y, 860, FLOORS[0].y - FLOORS[2].y + 16);
+
+        // 3. Schody
+        for (const s of STAIRS) {
+          const y1 = FLOORS[s.fromFloor].y;
+          const y2 = FLOORS[s.toFloor].y;
+          ctx.strokeStyle = dark ? '#b45309' : '#78350f';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(s.x - 18, y1); ctx.lineTo(s.x - 18, y2);
+          ctx.moveTo(s.x + 18, y1); ctx.lineTo(s.x + 18, y2);
+          ctx.stroke();
+
+          ctx.lineWidth = 4;
+          for (let sy = y2 + 16; sy < y1; sy += 22) {
+            ctx.beginPath();
+            ctx.moveTo(s.x - 18, sy); ctx.lineTo(s.x + 18, sy);
+            ctx.stroke();
+          }
+        }
+
+        // 4. Choinka i prezenty na strychu (cel obrony)
+        drawTree(GOAL.x, GOAL.y);
+
+        // 5. Pułapki
+        for (const t of traps) {
+          drawTrap(t);
+        }
+
+        // 6. Kevin (gracz)
+        drawKevin(kevin);
+
+        // 7. Złodzieje (Harry i Marv)
+        for (const e of enemies) {
+          drawBurglar(e);
+        }
+
+        // 8. Cząsteczki
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 9. Wyskakujące napisy
+        ctx.textAlign = 'center';
+        for (const ft of floatingTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life);
+          ctx.font = `bold ${ft.size}px Fredoka, sans-serif`;
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      function drawTree(x, y) {
+        // Pień
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x - 8, y - 16, 16, 16);
+        // Gałęzie
+        ctx.fillStyle = '#15803d';
+        [
+          { w: 42, dy: -16, h: 32 },
+          { w: 32, dy: -38, h: 28 },
+          { w: 20, dy: -58, h: 24 }
+        ].forEach(tier => {
+          ctx.beginPath();
+          ctx.moveTo(x - tier.w, y + tier.dy);
+          ctx.lineTo(x + tier.w, y + tier.dy);
+          ctx.lineTo(x, y + tier.dy - tier.h);
+          ctx.closePath();
+          ctx.fill();
+        });
+        // Gwiazda na czubku
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(x, y - 84, 7 + Math.sin(timeElapsed * 5) * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Prezenty pod choinką
+        const gifts = [
+          { dx: -28, c: '#ef4444', r: '#fde047' },
+          { dx: 12,  c: '#3b82f6', r: '#ffffff' }
+        ];
+        for (const g of gifts) {
+          ctx.fillStyle = g.c;
+          ctx.fillRect(x + g.dx, y - 16, 18, 16);
+          ctx.fillStyle = g.r;
+          ctx.fillRect(x + g.dx + 7, y - 16, 4, 16);
+          ctx.fillRect(x + g.dx, y - 10, 18, 4);
+        }
+      }
+
+      function drawTrap(t) {
+        const { x, y, type, swing } = t;
+        ctx.save();
+        if (type === 'marbles') {
+          ctx.fillStyle = '#3b82f6';
+          [-10, -2, 6, 13].forEach((dx, i) => {
+            ctx.beginPath();
+            ctx.arc(x + dx, y - 4 - (i % 2) * 3, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (type === 'ice') {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.beginPath();
+          ctx.roundRect(x - 24, y - 6, 48, 8, 4);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.7)';
+          ctx.fillRect(x - 14, y - 5, 16, 2.5);
+        } else if (type === 'heat') {
+          ctx.font = '26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🔥', x, y - 6);
+        } else if (type === 'paint') {
+          const angle = Math.sin(swing * Math.PI * 3) * 0.7;
+          ctx.translate(x, y - 120);
+          ctx.rotate(angle);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.lineTo(0, 82);
+          ctx.stroke();
+          ctx.font = '28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🪣', 0, 96);
+        }
+        ctx.restore();
+      }
+
+      function drawKevin(k) {
+        const bob = Math.sin(k.walkAnim) * 2.5;
+        ctx.save();
+        ctx.translate(k.x, k.y);
+
+        // Cień
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 15, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nogi
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(-9, -16 + bob * 0.5, 7, 16);
+        ctx.fillRect(2, -16 - bob * 0.5, 7, 16);
+
+        // Czerwony sweter
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.roundRect(-12, -38, 24, 24, 6);
+        ctx.fill();
+
+        // Głowa
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(0, -48, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Włosy (blond)
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath();
+        ctx.arc(0, -52, 12, Math.PI, 0);
+        ctx.fill();
+
+        // Czapka świąteczna
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.moveTo(-12, -55);
+        ctx.lineTo(12, -55);
+        ctx.lineTo(-4 * k.facing, -72);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-4 * k.facing, -72, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Oczy
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(4 * k.facing, -48, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawBurglar(e) {
+        const bob = Math.sin(e.walkAnim) * 2.5;
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        // Pasek HP
+        const hpPct = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(-18, -72, 36, 5);
+        ctx.fillStyle = hpPct > 0.45 ? '#22c55e' : '#ef4444';
+        ctx.fillRect(-18, -72, 36 * hpPct, 5);
+
+        // Cień
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 15, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nogi
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-9, -18 + bob * 0.5, 7, 18);
+        ctx.fillRect(2, -18 - bob * 0.5, 7, 18);
+
+        // Płaszcz
+        ctx.fillStyle = e.hitFlash > 0 ? '#f87171' : (e.name === 'Harry' ? '#334155' : '#475569');
+        ctx.beginPath();
+        ctx.roundRect(-13, -42, 26, 26, 6);
+        ctx.fill();
+
+        // Głowa
+        ctx.fillStyle = e.slowTimer > 0 ? '#7dd3fc' : '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(0, -52, 11.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Czapka złodzieja
+        ctx.fillStyle = e.name === 'Harry' ? '#0f172a' : '#7f1d1d';
+        ctx.beginPath();
+        ctx.arc(0, -56, 11.5, Math.PI, 0);
+        ctx.fill();
+
+        // Oczy
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(4 * e.dir, -52, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ikona zamrożenia
+        if (e.slowTimer > 0) {
+          ctx.font = '14px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('❄️', 0, -76);
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // GŁÓWNA PĘTLA GRY
+      // ============================================================
+      let lastTime = performance.now();
+      function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(gameLoop);
+      }
+
+      // ============================================================
+      // ZDARZENIA: KLAWIATURA, MYSZ, DOTYK, PRZYCISKI UI
+      // ============================================================
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+
+        if (e.code === 'Space' || e.code === 'KeyE') {
+          if (state === 'playing' && !kevin.climbing) placeTrapAt(kevin.x, kevin.floor);
+        }
+        if (e.code === 'KeyP') togglePause();
+        if (e.code === 'Digit1') { selectedTrap = 'marbles'; updateHUD(); }
+        if (e.code === 'Digit2') { selectedTrap = 'paint'; updateHUD(); }
+        if (e.code === 'Digit3') { selectedTrap = 'heat'; updateHUD(); }
+        if (e.code === 'Digit4') { selectedTrap = 'ice'; updateHUD(); }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+      });
+
+      // Kliknięcie / dotknięcie płótna, aby postawić pułapkę w wybranym miejscu
+      function handleCanvasPointer(clientX, clientY) {
+        if (state !== 'playing') return;
+        AudioSys.init();
+        const rect = canvas.getBoundingClientRect();
+        const wx = ((clientX - rect.left) / rect.width) * WORLD_W;
+        const wy = ((clientY - rect.top) / rect.height) * WORLD_H;
+
+        // Znajdź najbliższe piętro
+        let bestFloor = 0;
+        let bestDist = Infinity;
+        FLOORS.forEach((fl, idx) => {
+          const d = Math.abs(wy - (fl.y - 35));
+          if (d < bestDist) { bestDist = d; bestFloor = idx; }
+        });
+        placeTrapAt(wx, bestFloor);
+      }
+
+      canvas.addEventListener('mousedown', (e) => handleCanvasPointer(e.clientX, e.clientY));
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          const t = e.touches[0];
+          handleCanvasPointer(t.clientX, t.clientY);
+        }
+      }, { passive: true });
+
+      // Przyciski dotykowe (D-pad)
+      document.querySelectorAll('.touch-btn[data-key]').forEach(btn => {
+        const k = btn.dataset.key;
+        const onDown = (e) => { e.preventDefault(); AudioSys.init(); keys[k] = true; btn.classList.add('pressed'); };
+        const onUp = (e) => { e.preventDefault(); keys[k] = false; btn.classList.remove('pressed'); };
+        btn.addEventListener('touchstart', onDown, { passive: false });
+        btn.addEventListener('touchend', onUp, { passive: false });
+        btn.addEventListener('touchcancel', onUp, { passive: false });
+        btn.addEventListener('mousedown', onDown);
+        btn.addEventListener('mouseup', onUp);
+        btn.addEventListener('mouseleave', onUp);
+      });
+
+      const btnMobilePlace = document.getElementById('btnMobilePlace');
+      const onPlacePress = (e) => {
+        e.preventDefault();
+        AudioSys.init();
+        if (state === 'playing' && !kevin.climbing) placeTrapAt(kevin.x, kevin.floor);
+        btnMobilePlace.classList.add('pressed');
+      };
+      const onPlaceRelease = (e) => { e.preventDefault(); btnMobilePlace.classList.remove('pressed'); };
+      btnMobilePlace.addEventListener('touchstart', onPlacePress, { passive: false });
+      btnMobilePlace.addEventListener('touchend', onPlaceRelease, { passive: false });
+      btnMobilePlace.addEventListener('mousedown', onPlacePress);
+      btnMobilePlace.addEventListener('mouseup', onPlaceRelease);
+
+      // Wybór pułapki z paska narzędzi
+      document.querySelectorAll('.trap-slot').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AudioSys.init();
+          AudioSys.playClick();
+          selectedTrap = btn.dataset.trap;
+          updateHUD();
+        });
+      });
+
+      // Wybór trudności
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AudioSys.init();
+          AudioSys.playClick();
+          difficulty = btn.dataset.diff;
+          document.querySelectorAll('.diff-btn').forEach(b => {
+            b.classList.remove('border-festive-gold', 'bg-amber-100', 'dark:bg-amber-900/40');
+            b.classList.add('border-slate-200', 'dark:border-slate-700', 'bg-white', 'dark:bg-slate-800');
+          });
+          btn.classList.remove('border-slate-200', 'dark:border-slate-700', 'bg-white', 'dark:bg-slate-800');
+          btn.classList.add('border-festive-gold', 'bg-amber-100', 'dark:bg-amber-900/40');
+        });
+      });
+
+      // Przyciski HUD i modali
+      document.getElementById('btnStartGame').addEventListener('click', startGame);
+      document.getElementById('btnPlayAgain').addEventListener('click', startGame);
+      document.getElementById('btnRestartFromPause').addEventListener('click', startGame);
+      document.getElementById('btnResume').addEventListener('click', togglePause);
+      document.getElementById('btnPause').addEventListener('click', togglePause);
+
+      document.getElementById('btnNextWave').addEventListener('click', () => {
+        AudioSys.playClick();
+        ui.overlayWaveClear.classList.add('hidden');
+        beginWave(wave + 1);
+      });
+
+      document.getElementById('btnMusic').addEventListener('click', () => {
+        const on = AudioSys.toggleMusic();
+        ui.iconMusic.textContent = on ? '🎵' : '🔇';
+      });
+
+      document.getElementById('btnSfx').addEventListener('click', () => {
+        const on = AudioSys.toggleSfx();
+        ui.iconSfx.textContent = on ? '🔊' : '🔕';
+      });
+
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        AudioSys.init();
+        AudioSys.playClick();
+        applyTheme(!isDarkMode());
+      });
+
+      document.getElementById('btnAbout').addEventListener('click', () => {
+        AudioSys.init();
+        AudioSys.playClick();
+        ui.overlayAbout.classList.remove('hidden');
+      });
+
+      document.getElementById('btnCloseAbout').addEventListener('click', () => {
+        AudioSys.playClick();
+        ui.overlayAbout.classList.add('hidden');
+      });
+
+      // Start pętli po załadowaniu strony
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        updateHUD();
+        requestAnimationFrame(gameLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
